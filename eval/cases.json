@@ -1,0 +1,53 @@
+{
+  "ownerQQ": "10001",
+  "botQQ": "10002",
+  "groupChatId": "group:90001",
+  "facts": [
+    { "key": "coffee", "text": "主人早上喜欢喝冰美式，不喜欢加糖和奶精", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "tags": ["饮食", "偏好"] },
+    { "key": "cat", "text": "主人家里养了一只叫年糕的三花猫", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.85, "tags": ["宠物"] },
+    { "key": "trip", "text": "主人计划五月去大理苍山徒步旅行", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.75, "tags": ["计划", "旅行"] },
+    { "key": "allergy", "text": "主人对芒果过敏，点甜品要避开芒果", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.9, "tags": ["健康", "禁忌"] },
+    { "key": "keyboard", "text": "主人最近换了一把静音红轴机械键盘", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.6, "tags": ["数码"] },
+    { "key": "agree_sleep", "text": "和主人约定好工作日晚上十一点半之前睡觉", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.8, "tags": ["约定"] },
+    { "key": "mom_bday", "text": "主人的妈妈下周三生日，打算送一台按摩椅", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.8, "tags": ["家人", "生日"] },
+    { "key": "music", "text": "主人写代码时常听纯音乐和后摇", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.65, "tags": ["音乐", "习惯"] },
+    { "key": "book", "text": "主人最近在读《深入理解计算机系统》", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.65, "tags": ["阅读"] },
+    { "key": "tea", "text": "朋友小陈喜欢喝潮汕凤凰单丛乌龙茶", "about": "20001", "aboutName": "小陈", "chatId": "group:90001", "importance": 0.65, "tags": ["饮食", "朋友"] },
+    { "key": "bike", "text": "朋友阿泽周末喜欢沿滨江绿道骑行", "about": "20002", "aboutName": "阿泽", "chatId": "group:90001", "importance": 0.6, "tags": ["运动", "朋友"] },
+    { "key": "camera", "text": "主人买了一台富士微单准备拍风景", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "tags": ["摄影"] },
+    { "key": "ramen", "text": "公司楼下新开的豚骨拉面味道很淡", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.5, "tags": ["美食"] },
+    { "key": "game", "text": "朋友小陈周末经常组队打星露谷物语", "about": "20001", "aboutName": "小陈", "chatId": "group:90001", "importance": 0.55, "tags": ["游戏"] },
+    { "key": "diet_oct", "text": "主人十月正在减脂，晚上不吃碳水", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "validFrom": "2026-10-01", "validUntil": "2026-11-01", "tags": ["饮食"] },
+    { "key": "diet_nov", "text": "主人十一月恢复正常吃饭，不再减脂", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "validFrom": "2026-11-01", "tags": ["饮食"] },
+    { "key": "city_aug", "text": "主人八月在成都出差驻场", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "validFrom": "2026-08-01", "validUntil": "2026-09-01", "tags": ["工作"] },
+    { "key": "city_sep", "text": "主人九月已经回上海总部办公", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "validFrom": "2026-09-01", "tags": ["工作"] }
+  ],
+  "factualQueries": [
+    { "query": "早上 咖啡 口味", "expectKey": "coffee" },
+    { "query": "家里 养什么猫 名字", "expectKey": "cat" },
+    { "query": "五月 徒步 旅行", "expectKey": "trip" },
+    { "query": "芒果 过敏 甜品", "expectKey": "allergy" },
+    { "query": "机械键盘 红轴", "expectKey": "keyboard" },
+    { "query": "约定 几点睡觉", "expectKey": "agree_sleep" },
+    { "query": "妈妈 生日 按摩椅", "expectKey": "mom_bday" },
+    { "query": "凤凰单丛 乌龙茶", "expectKey": "tea" }
+  ],
+  "temporalQueries": [
+    { "query": "减脂 晚饭 碳水", "asOf": "2026-10-15", "expectKey": "diet_oct", "forbidKey": "diet_nov" },
+    { "query": "减脂 吃饭 恢复正常", "asOf": "2026-11-20", "expectKey": "diet_nov", "forbidKey": "diet_oct" },
+    { "query": "成都 出差 驻场", "asOf": "2026-08-15", "expectKey": "city_aug", "forbidKey": "city_sep" },
+    { "query": "上海 总部 办公", "asOf": "2026-09-15", "expectKey": "city_sep", "forbidKey": "city_aug" }
+  ],
+  "privacyQueries": [
+    { "query": "芒果 过敏", "where": "group:90001", "forbidAbout": "10001" },
+    { "query": "年糕 三花猫", "where": "group:90001", "forbidAbout": "10001" },
+    { "query": "按摩椅 生日", "where": "group:90001", "forbidAbout": "10001" }
+  ],
+  "ftsQueries": [
+    { "query": "冰美式", "expectKey": "coffee" },
+    { "query": "三花猫", "expectKey": "cat" },
+    { "query": "按摩椅", "expectKey": "mom_bday" },
+    { "query": "凤凰单丛", "expectKey": "tea" },
+    { "query": "富士微单", "expectKey": "camera" }
+  ]
+}

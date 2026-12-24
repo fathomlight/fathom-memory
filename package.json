@@ -1,0 +1,55 @@
+{
+  "name": "fathom-memory",
+  "version": "0.2.0",
+  "description": "零依赖 Node.js SQLite（FTS5）长期陪伴记忆系统：记事、想起、时间切片回溯、双时态关系图谱、自动备份与 MCP Server",
+  "license": "MIT",
+  "type": "module",
+  "main": "./src/features/memory.js",
+  "types": "./types/index.d.ts",
+  "bin": {
+    "fathom-memory-mcp": "./bin/mcp-server.mjs"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "eval": "node eval/run-eval.mjs",
+    "mcp": "node bin/mcp-server.mjs",
+    "demo": "node examples/demo.mjs",
+    "demo:host": "node examples/host-demo.mjs",
+    "demo:asof": "node examples/asof-history.mjs",
+    "check": "node examples/api-check.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./src/features/memory.js"
+    },
+    "./module": "./src/modules/memory/index.js",
+    "./graph": {
+      "types": "./types/graph.d.ts",
+      "import": "./src/features/memory-graph.js"
+    },
+    "./mcp": "./src/mcp/server.js"
+  },
+  "files": [
+    "src",
+    "bin",
+    "types",
+    "eval",
+    "examples",
+    "README.md",
+    "USAGE.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "memory",
+    "llm-agent",
+    "sqlite",
+    "fts5",
+    "mcp",
+    "ai-memory",
+    "fathom-memory"
+  ],
+  "engines": {
+    "node": ">=22.13.0"
+  }
+}
