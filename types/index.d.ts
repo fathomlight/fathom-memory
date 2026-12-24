@@ -39,6 +39,7 @@ export interface MemoryConfig {
   residentMaxChars?: number
   followUp?: boolean
   autoBackup?: boolean
+  semanticExpand?: boolean
   assoc?: MemoryAssocConfig
   vector?: MemoryVectorConfig
   rerank?: MemoryRerankConfig
@@ -127,6 +128,8 @@ export interface MemoryRecallOptions {
   period?: string | Record<string, unknown>
   /** Retrieve memories as they were valid at this timestamp or ISO date string. */
   asOf?: number | string
+  /** Enable/disable offline semantic concept expansion (default true). */
+  semanticExpand?: boolean
   ownerScope?: boolean
   scopeChatId?: string
 }
@@ -367,3 +370,5 @@ export function parseFacts(out: string): Array<Record<string, unknown>>
 export function parseExtraction(out: string): Record<string, unknown>
 export function looksLikeRuleMemory(text: string): boolean
 export function isRelationActiveAt(relation: Record<string, unknown>, at?: number): boolean
+export const CONCEPT_GROUPS: string[][]
+export function expandQueryTerms(query: string, options?: { maxExpanded?: number; weight?: number }): Array<{ term: string; weight: number }>

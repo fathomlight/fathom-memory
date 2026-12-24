@@ -1,7 +1,7 @@
 {
   "name": "fathom-memory",
-  "version": "0.2.0",
-  "description": "零依赖 Node.js SQLite（FTS5）长期陪伴记忆系统：记事、想起、时间切片回溯、双时态关系图谱、自动备份与 MCP Server",
+  "version": "0.3.0",
+  "description": "零依赖 Node.js SQLite（FTS5）长期陪伴记忆系统：BM25+FTS5+语义概念桥接+RRF、双时态关系图谱、自动备份与 MCP Server",
   "license": "MIT",
   "type": "module",
   "main": "./src/features/memory.js",
@@ -12,6 +12,8 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "eval": "node eval/run-eval.mjs",
+    "eval:locomo": "node eval/run-locomo.mjs",
+    "vector:doctor": "node scripts/vector-doctor.mjs",
     "mcp": "node bin/mcp-server.mjs",
     "demo": "node examples/demo.mjs",
     "demo:host": "node examples/host-demo.mjs",
@@ -33,6 +35,7 @@
   "files": [
     "src",
     "bin",
+    "scripts",
     "types",
     "eval",
     "examples",

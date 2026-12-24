@@ -1,6 +1,18 @@
 # 使用指南
 
-这份文档讲**怎么用**。想先知道「为什么这么设计」，看 [README](README.md)。
+这份文档讲**怎么接入、怎么配置、怎么运维**。设计思路、对比与评测分数见 [README](README.md)。
+
+**目录**
+
+- [1. 五分钟上手](#1-五分钟上手)
+- [2. 能做什么，不能做什么](#2-能做什么不能做什么)
+- [3. 接自己的宿主](#3-接自己的宿主)
+- [4. MCP Server 工具速查](#4-mcp-server-工具速查)
+- [5. 配置与可选向量升级](#5-配置与可选向量升级)
+- [6. API 速查](#6-api-速查)
+- [7. 一条记忆的一生](#7-一条记忆的一生)
+- [8. 数据文件与滚动备份](#8-数据文件与滚动备份)
+- [9. 常见问题](#9-常见问题)
 
 ---
 
@@ -12,8 +24,10 @@
 git clone https://github.com/fathomlight/fathom-memory.git
 cd fathom-memory
 
-npm test                        # 单元测试
-npm run eval                    # 检索质量基准评测
+npm test                        # 18 项单元测试
+npm run eval                    # 8 项核心回归与 FTS5 评测
+npm run eval:locomo             # 50 题 LoCoMo-ZH 评测（含语义桥接消融）
+npm run vector:doctor           # 检索引擎与可选向量环境体检
 node examples/demo.mjs          # 记事 + 想起
 node examples/host-demo.mjs     # 造聊天流水，跑「每日整理」
 node examples/asof-history.mjs  # 按日期回忆 + 变更留痕
@@ -130,9 +144,28 @@ await store.consolidate({ includeToday: true })
 
 ---
 
-## 4. 配置
+## 4. MCP Server 工具速查
 
-### 4.1 必填
+启动方式：`npm run mcp`（或直接 `node bin/mcp-server.mjs`）。环境变量支持 `FATHOM_MEMORY_DATA_DIR`（数据目录）、`FATHOM_MEMORY_OWNER_ID`（默认 `owner`）、`FATHOM_MEMORY_BOT_ID`（默认 `assistant`）。所有日志严格输出到 `stderr`，保证 `stdout` 为纯净 JSON-RPC 2.0 流。
+
+| 工具名 | 必填参数 | 说明 |
+|---|---|---|
+| `memory_add` | `text` | 写入一条记忆（支持 `about` / `aboutName` / `tags` / `importance` / `tier` / `validFrom` / `validUntil`） |
+| `memory_recall` | `query` | 混合召回（支持 `limit` / `asOf` / `about` / `where` 隐私视角） |
+| `memory_update` | `id` | 更新记忆内容或有效期，旧文本自动保留在 `history().revisions` |
+| `memory_remove` | `id` | 删除指定记忆 |
+| `memory_restore` | `id` | 从墓碑状态恢复记忆 |
+| `memory_history` | `id` | 查看修订历史、有效期与 `supersededBy` |
+| `memory_expand` | `id` | 将压缩后的印象或摘要（`gist`）还原为原文列表 |
+| `memory_list` | — | 按关键词或默认列出记忆条目（支持 `filter` / `limit`） |
+| `memory_stats` | — | 查看条数、SQLite Schema / FTS5 状态与滚动备份数量 |
+| `memory_backup` | — | 手动创建按日滚动 JSON 备份（支持 `force` / `maxDays`） |
+
+---
+
+## 5. 配置与可选向量升级
+
+### 5.1 必填
 
 ```js
 {
@@ -142,28 +175,43 @@ await store.consolidate({ includeToday: true })
 }
 ```
 
-### 4.2 记忆模块常用项
+### 5.2 记忆模块常用项
 
 | 键 | 默认 | 说明 |
 |---|---|---|
 | `recallCount` | `6` | 每轮直接命中的上限。未配置时默认 `6`；显式设为 `0` 时关闭直接召回 |
-| `recallTotal` | 0 | 直接 + 联想合起来的上限，0 = 不限 |
-| `assoc.recall` | 0 | 联想条数，不配就没有联想 |
+| `recallTotal` | `0` | 直接 + 联想合起来的上限，`0` = 不限 |
+| `semanticExpand` | `true` | 是否开启零依赖离线语义概念桥接（30 个生活概念簇） |
+| `autoBackup` | `true` | 是否在 `consolidate()` 完成后自动写入当日滚动备份（保留 7 天） |
+| `assoc.recall` | `0` | 联想条数，不配就没有联想 |
 | `recallMode` | `'always'` | 设 `'trigger'` 时只在 `recallTriggers` 命中或问过去的事时才召回 |
-| `dailyConsolidate` | true | 每日整理总开关 |
-| `extractDailyBatches` | 24 | 每天最多提炼多少批（每批 ≤ 80 行），按流水行数自动放大到 3 倍 |
+| `dailyConsolidate` | `true` | 每日整理总开关 |
+| `extractDailyBatches` | `24` | 每天最多提炼多少批（每批 ≤ 80 行），按流水行数自动放大到 3 倍 |
 | `tierDays` | `{}` | 事实档位有效期（天）。空 = 用内置默认 |
 | `capacity` | `{}` | 各类记忆容量上限 |
-| `residentMaxChars` | 1200 | 常驻上下文（相处经验、说话方式）的字数上限 |
-| `followUp` | true | 是否自动安排「过几天问一句」 |
+| `residentMaxChars` | `1200` | 常驻上下文（相处经验、说话方式）的字数上限 |
+| `followUp` | `true` | 是否自动安排「过几天问一句」 |
 
-### 4.3 一个能跑的完整样例
+### 5.3 一个能跑的完整样例
 
 见 `examples/host-stub.mjs` 里的 `stubConfig()`，直接抄。
 
+### 5.4 可选向量模型（远程 / 本地 ONNX）
+
+先运行 `npm run vector:doctor` 检查状态。未配置时系统自动走 `BM25 + FTS5 + 语义概念桥接`；需要深度语义召回时：
+
+- **远程 OpenAI 兼容接口**：
+  ```js
+  memory: {
+    enabled: true,
+    vector: { enabled: true, mode: 'remote', baseUrl: 'https://api.example.com/v1', apiKey: '...', model: 'BAAI/bge-m3' },
+  }
+  ```
+- **本地离线 ONNX**：`npm i onnxruntime-node`，把 `bge-small` 的 `model_int8.onnx` 与 `vocab.txt` 放进 `<dataDir>/models/`，然后设置 `memory.vector.mode = 'local'`。
+
 ---
 
-## 5. API 速查
+## 6. API 速查
 
 ### 写入
 
@@ -285,7 +333,7 @@ store.expand('3b9e01ac')
 
 ---
 
-## 6. 一条记忆的一生
+## 7. 一条记忆的一生
 
 ```
 聊天流水
@@ -307,7 +355,7 @@ store.expand('3b9e01ac')
 
 ---
 
-## 7. 数据文件
+## 8. 数据文件与滚动备份
 
 默认目录 `~/.dsh/plugins-data/fathom-memory`，可用 `FATHOM_MEMORY_DATA_DIR` 改（兼容旧变量 `AURABOT_DATA_DIR`）。
 
@@ -324,7 +372,7 @@ store.expand('3b9e01ac')
 
 ---
 
-## 8. 常见问题
+## 9. 常见问题
 
 **记忆存进去了，聊天时从来不提**
 检查是否把 `recallCount` 显式设成了 `0`（未配置时默认 `6`），或 `memory.enabled` 是否为 `false`。

@@ -1,0 +1,85 @@
+{
+  "name": "LoCoMo-ZH-50",
+  "description": "50-question Chinese long-term conversational memory benchmark (5 categories x 10 cases) evaluating Single-Hop, Semantic Paraphrase (with ablation), Temporal asOf, Knowledge Update/Supersession, and Privacy/Abstention.",
+  "ownerQQ": "10001",
+  "botQQ": "10002",
+  "groupChatId": "group:90001",
+  "facts": [
+    { "key": "coffee", "text": "主人早上喜欢喝冰美式，不加糖也不加奶精", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "tags": ["饮食", "咖啡"] },
+    { "key": "stomach", "text": "主人最近胃不好，这段时间不吃辣的，饮食以清淡为主", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.85, "tags": ["健康", "饮食"] },
+    { "key": "allergy", "text": "主人对芒果过敏，点甜品一定要避开芒果", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.9, "tags": ["健康", "禁忌"] },
+    { "key": "cat", "text": "主人家里养了一只叫年糕的三花猫", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.85, "tags": ["宠物"] },
+    { "key": "mom_bday", "text": "主人的妈妈下周三生日，打算送一台按摩椅，预算三千左右", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.8, "tags": ["家人", "生日"] },
+    { "key": "trip", "text": "主人计划五月去大理苍山徒步旅行", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.75, "tags": ["旅行", "计划"] },
+    { "key": "sleep", "text": "和主人约定好工作日晚上十一点半之前睡觉", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.8, "tags": ["约定", "作息"] },
+    { "key": "keyboard", "text": "主人最近换了一把静音红轴机械键盘", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.65, "tags": ["数码"] },
+    { "key": "camera", "text": "主人买了一台富士微单准备拍风景照片", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "tags": ["摄影", "数码"] },
+    { "key": "music", "text": "主人写代码时常听纯音乐和后摇", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.65, "tags": ["音乐", "习惯"] },
+    { "key": "book", "text": "主人最近在读《深入理解计算机系统》", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.65, "tags": ["阅读"] },
+    { "key": "bike", "text": "主人周末喜欢沿滨江绿道骑行锻炼", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.65, "tags": ["运动"] },
+    { "key": "tea", "text": "朋友小陈偏爱潮汕凤凰单丛乌龙茶", "about": "20001", "aboutName": "小陈", "chatId": "group:90001", "importance": 0.65, "tags": ["饮食", "朋友"] },
+    { "key": "game", "text": "朋友阿泽周末经常组队打星露谷物语", "about": "20002", "aboutName": "阿泽", "chatId": "group:90001", "importance": 0.6, "tags": ["游戏", "朋友"] },
+    { "key": "diet_oct", "text": "主人十月正在减脂，晚餐不吃碳水", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "validFrom": "2026-10-01", "validUntil": "2026-11-01", "tags": ["饮食", "减脂"] },
+    { "key": "diet_nov", "text": "主人十一月恢复正常吃饭，不再减脂", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "validFrom": "2026-11-01", "tags": ["饮食", "减脂"] },
+    { "key": "city_aug", "text": "主人八月在成都出差驻场", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "validFrom": "2026-08-01", "validUntil": "2026-09-01", "tags": ["工作"] },
+    { "key": "city_sep", "text": "主人九月已经回上海总部办公", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "validFrom": "2026-09-01", "tags": ["工作"] },
+    { "key": "desk_q1", "text": "主人春季使用二十七寸显示器写文档", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.6, "validFrom": "2026-03-01", "validUntil": "2026-06-01", "tags": ["数码"] },
+    { "key": "desk_q3", "text": "主人秋季升级为三十二寸显示器做开发", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.6, "validFrom": "2026-09-01", "tags": ["数码"] },
+    { "key": "proj_old", "text": "主人五月在推进语音转写工具研发", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.65, "validFrom": "2026-05-01", "validUntil": "2026-07-01", "tags": ["工作", "项目"] },
+    { "key": "proj_new", "text": "主人七月转去负责个人记忆引擎重构", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.7, "validFrom": "2026-07-01", "tags": ["工作", "项目"] },
+    { "key": "ramen", "text": "公司楼下新开的豚骨拉面口味很淡", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.5, "tags": ["美食"] },
+    { "key": "umbrella", "text": "主人包里常备一把折叠晴雨伞防止突然下雨", "about": "10001", "aboutName": "主人", "chatId": "private:10001", "importance": 0.5, "tags": ["天气", "习惯"] }
+  ],
+  "singleHop": [
+    { "query": "冰美式 加糖", "expectKey": "coffee" },
+    { "query": "三花猫 年糕", "expectKey": "cat" },
+    { "query": "芒果 过敏", "expectKey": "allergy" },
+    { "query": "妈妈 生日 按摩椅", "expectKey": "mom_bday" },
+    { "query": "大理 苍山 徒步", "expectKey": "trip" },
+    { "query": "静音红轴 机械键盘", "expectKey": "keyboard" },
+    { "query": "富士微单 风景", "expectKey": "camera" },
+    { "query": "纯音乐 后摇", "expectKey": "music" },
+    { "query": "凤凰单丛 乌龙茶", "expectKey": "tea" },
+    { "query": "星露谷物语 组队", "expectKey": "game" }
+  ],
+  "semanticParaphrase": [
+    { "query": "最近胃炎需要忌口吗", "expectKey": "stomach" },
+    { "query": "有什么不能吃的忌食", "expectKey": "allergy" },
+    { "query": "给老妈送礼挑啥惊喜", "expectKey": "mom_bday" },
+    { "query": "家里那只小猫叫啥名", "expectKey": "cat" },
+    { "query": "近期有什么出游攻略", "expectKey": "trip" },
+    { "query": "平时几点早睡别熬夜", "expectKey": "sleep" },
+    { "query": "提神饮品爱喝拿铁吗", "expectKey": "coffee" },
+    { "query": "平时怎么跑步健身", "expectKey": "bike" },
+    { "query": "戴耳机常听啥歌单", "expectKey": "music" },
+    { "query": "近期书单里在看哪本", "expectKey": "book" }
+  ],
+  "temporalAsOf": [
+    { "kind": "fact", "query": "减脂 碳水", "asOf": "2026-10-15", "expectKey": "diet_oct", "forbidKey": "diet_nov" },
+    { "kind": "fact", "query": "减脂 正常吃饭", "asOf": "2026-11-20", "expectKey": "diet_nov", "forbidKey": "diet_oct" },
+    { "kind": "fact", "query": "成都 出差 驻场", "asOf": "2026-08-15", "expectKey": "city_aug", "forbidKey": "city_sep" },
+    { "kind": "fact", "query": "上海 总部 办公", "asOf": "2026-09-15", "expectKey": "city_sep", "forbidKey": "city_aug" },
+    { "kind": "fact", "query": "显示器 二十七寸", "asOf": "2026-04-10", "expectKey": "desk_q1", "forbidKey": "desk_q3" },
+    { "kind": "fact", "query": "显示器 三十二寸", "asOf": "2026-10-10", "expectKey": "desk_q3", "forbidKey": "desk_q1" },
+    { "kind": "fact", "query": "语音转写 项目", "asOf": "2026-06-01", "expectKey": "proj_old", "forbidKey": "proj_new" },
+    { "kind": "fact", "query": "记忆引擎 重构", "asOf": "2026-08-01", "expectKey": "proj_new", "forbidKey": "proj_old" },
+    { "kind": "relation", "asOf": "2026-09-15", "expectLabel": "同事", "forbidLabel": "合作伙伴" },
+    { "kind": "relation", "asOf": "2026-12-01", "expectLabel": "合作伙伴", "forbidLabel": "同事" }
+  ],
+  "privacyAbstention": {
+    "privacy": [
+      { "query": "芒果 过敏", "where": "group:90001", "forbidAbout": "10001" },
+      { "query": "三花猫 年糕", "where": "group:90001", "forbidAbout": "10001" },
+      { "query": "按摩椅 生日", "where": "group:90001", "forbidAbout": "10001" },
+      { "query": "胃不好 吃辣", "where": "group:90001", "forbidAbout": "10001" },
+      { "query": "富士微单 风景", "where": "group:90001", "forbidAbout": "10001" }
+    ],
+    "abstention": [
+      { "query": "北极冰盖钻探许可证" },
+      { "query": "南极企鹅科考船票" },
+      { "query": "火星基地氧气阀维修" },
+      { "query": "中世纪拉丁文手稿拍卖" },
+      { "query": "深海热液口火山地质图" }
+    ]
+  }
+}
