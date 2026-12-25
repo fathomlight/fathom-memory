@@ -252,6 +252,39 @@ export interface MemoryPersonaGraphOptions {
   includeHistory?: boolean
 }
 
+export interface MemoryConflictReport {
+  unresolved: Array<{
+    id: string
+    text: string
+    conflictWith: string
+    about: string
+    aboutName: string
+    chatId: string
+    at: number | null
+    question: string | null
+  }>
+  superseded: Array<{
+    id: string
+    text: string
+    supersededBy: string
+    replacementText: string | null
+    replacementAt: number | null
+    invalidAt: number | null
+    validUntil: number | null
+    about: string
+    aboutName: string
+    chatId: string
+  }>
+  total: number
+}
+
+export interface MemoryImportResult {
+  ok: boolean
+  imported: number
+  skipped: number
+  errors: Array<{ line: number; error: string }>
+}
+
 export interface MemoryStorageStatus {
   backend: 'sqlite' | 'json' | string | undefined
   schema: number | null
@@ -312,7 +345,12 @@ export interface MemoryStore {
   ftsSearch(query: string, options?: { limit?: number }): MemoryFtsHit[]
   backup(options?: { maxDays?: number; force?: boolean }): MemoryBackupResult
   backups(): string[]
+  exportMarkdown(options?: { includeOutdated?: boolean; title?: string; now?: number }): string
+  exportJsonl(options?: { includeOutdated?: boolean; now?: number }): string
+  importJsonl(text: string, options?: { dedupe?: boolean }): MemoryImportResult
+  conflicts(options?: { now?: number }): MemoryConflictReport
   storageStatus(): MemoryStorageStatus
+  flush(): void
   insights(): Array<{ key: string; name: string; list: unknown[] }>
   setInsights(key: string, list: Array<string | Record<string, unknown>>): unknown
   gists(): Array<Record<string, unknown>>

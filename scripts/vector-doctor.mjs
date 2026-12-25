@@ -6,6 +6,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { dataDir } from '../src/core/store.js'
 import { CONCEPT_GROUPS } from '../src/features/memory-synonyms.js'
+import { resolveVectorEnv } from '../src/features/memory-vector-env.js'
 
 function parseNodeMajorMinor(ver) {
   const m = String(ver || '').replace(/^v/, '').match(/^(\d+)\.(\d+)/)
@@ -73,6 +74,16 @@ console.log(`离线语义概念桥接       已内置（${CONCEPT_GROUPS.length}
 console.log(`数据目录               ${dir}`)
 console.log(`目录来源               ${envSource}`)
 console.log(`主库状态               ${existsSync(dbPath) ? `memory.sqlite (schema v${dbSchema})` : '尚未创建（首次写入自动建库）'}`)
+const envVector = resolveVectorEnv(process.env)
+console.log('─'.repeat(58))
+console.log('可选：环境变量自动识别远程向量（MCP 零配置）')
+if (envVector) {
+  console.log(`  已识别 Provider      ${envVector.provider} [OK]`)
+  console.log(`  Base URL             ${envVector.baseUrl}`)
+  console.log(`  Model                ${envVector.model}`)
+} else {
+  console.log('  未检测到             可设 OLLAMA_HOST / OPENAI_API_KEY / SILICONFLOW_API_KEY / FATHOM_EMBED_URL')
+}
 console.log('─'.repeat(58))
 console.log('可选：本地 ONNX 向量检索')
 console.log(`  onnxruntime-node     ${onnxInstalled ? '已安装 [OK]' : '未安装（可选）'}`)

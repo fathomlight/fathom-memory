@@ -24,7 +24,7 @@
 git clone https://github.com/fathomlight/fathom-memory.git
 cd fathom-memory
 
-npm test                        # 18 项单元测试
+npm test                        # 22 项单元测试
 npm run eval:stress             # 1,000 条高噪音盲测压测（含 OOV 短板与 P50/P95 延迟）
 npm run eval                    # 8 项核心回归与 FTS5 评测
 npm run eval:locomo             # 自建 50 题中文功能回归集（非官方 LoCoMo 全量集）
@@ -161,6 +161,11 @@ await store.consolidate({ includeToday: true })
 | `memory_list` | — | 按关键词或默认列出记忆条目（支持 `filter` / `limit`） |
 | `memory_stats` | — | 查看条数、SQLite Schema / FTS5 状态与滚动备份数量 |
 | `memory_backup` | — | 手动创建按日滚动 JSON 备份（支持 `force` / `maxDays`） |
+| `memory_export` | — | 导出记忆为 `markdown` 或 `jsonl`（支持 `format` / `includeOutdated`） |
+| `memory_conflicts` | — | 审计未解决冲突（`conflictWith`）与被取代条目（`supersededBy`） |
+| `memory_vector_sync` | — | 同步已存记忆至已配置的向量索引（Ollama / OpenAI / SiliconFlow / ONNX） |
+
+> 零配置向量自动识别（MCP Server）：设置 `FATHOM_EMBED_URL`、`OLLAMA_HOST`、`OPENAI_API_KEY` 或 `SILICONFLOW_API_KEY` 任一环境变量，`bin/mcp-server.mjs` 将自动启用远程向量召回（日志仅写入 `stderr`）。
 
 ---
 
@@ -232,6 +237,11 @@ store.addEvent({ text, tags, importance })   // 经历类，自动加「经历�
 store.update(id, patch)                      // → { ok, message }
 store.remove(id)                             // 删
 store.restore(id)                            // 从墓碑恢复
+store.exportMarkdown({ includeOutdated })    // Obsidian/Git 友好 Markdown 导出
+store.exportJsonl({ includeOutdated })       // 无损 JSONL 导出
+store.importJsonl(jsonlText, { dedupe })     // 安全导入（自动去重并报告解析错误）
+store.conflicts()                            // 审计 conflictWith 与 supersededBy
+store.flush()                                // 立即刷盘防抖中的 touch 与 recallLog
 ```
 
 档位（`tier`）是保留期，不是重要度——编号是历史沿革，别按大小理解：

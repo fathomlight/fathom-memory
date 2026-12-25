@@ -115,13 +115,21 @@ export function pastWindow(query, now = Date.now(), triggers = []) {
 const STOP = new Set('的了是我你他她它们在有和就不也都很吗吧呢啊呀哦嗯这那个一上下来去说要会能着过'.split(''))
 const NOISE = new Set('哈呵嘿嘻嗯哦啊呀吗呢吧'.split(''))
 
-/** 切词：英文/数字整词；中文连续段拆成二元字组（单字段保留单字，去掉停用字）。 */
+/** 切词：英文/数字整词（混排或下划线同时拆分子词）；中文连续段拆成二元字组（单字段保留单字，去掉停用字）。 */
 export function tokenize(text) {
   const out = []
   const s = String(text || '').toLowerCase()
   for (const m of s.matchAll(/[a-z0-9_]{2,}|[一-鿿]+/g)) {
     const w = m[0]
-    if (/^[a-z0-9_]+$/.test(w)) { out.push(w); continue }
+    if (/^[a-z0-9_]+$/.test(w)) {
+      out.push(w)
+      if (w.includes('_') || (/[a-z]/.test(w) && /\d/.test(w))) {
+        for (const part of w.matchAll(/[a-z]{2,}|\d{2,}/g)) {
+          if (part[0] !== w) out.push(part[0])
+        }
+      }
+      continue
+    }
     if (w.length === 1) { if (!STOP.has(w)) out.push(w); continue }
     for (let i = 0; i < w.length - 1; i++) {
       const pair = w.slice(i, i + 2)

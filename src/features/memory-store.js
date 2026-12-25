@@ -192,6 +192,7 @@ export function createRollingBackup(root = dataDir(), { maxDays = 7, force = fal
 export function createMemoryStorage({ directory = () => dataDir(), log = console, Database = NativeDatabase } = {}) {
   let root
   let db
+  let stmts = null
   let snapshot
   let lastState
   let backend
@@ -210,7 +211,25 @@ export function createMemoryStorage({ directory = () => dataDir(), log = console
     fallbackReason = error?.message || String(error)
     if (!warned) { log?.warn?.(`记忆存储改用 JSON：${fallbackReason}`); warned = true }
   }
-  const closeDatabase = () => { try { db?.close() } catch {} db = null }
+  const closeDatabase = () => { stmts = null; try { db?.close() } catch {} db = null }
+  const ensureStatements = () => {
+    if (!db || stmts) return stmts
+    const ftsReady = ftsAvailable && hasFtsTable(db)
+    stmts = {
+      putItem: db.prepare('INSERT INTO items (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json=excluded.json'),
+      delItem: db.prepare('DELETE FROM items WHERE id = ?'),
+      putGist: db.prepare('INSERT INTO gists (id, json) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET json=excluded.json'),
+      delGist: db.prepare('DELETE FROM gists WHERE id = ?'),
+      putKv: db.prepare('INSERT INTO kv (key, json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET json=excluded.json'),
+      delKv: db.prepare('DELETE FROM kv WHERE key = ?'),
+      putMeta: db.prepare('INSERT INTO meta (key, json) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET json=excluded.json'),
+      delMeta: db.prepare('DELETE FROM meta WHERE key = ?'),
+      ftsDel: ftsReady ? db.prepare('DELETE FROM items_fts WHERE id = ?') : null,
+      ftsIns: ftsReady ? db.prepare('INSERT INTO items_fts (id, content) VALUES (?, ?)') : null,
+      ftsSearch: ftsReady ? db.prepare('SELECT id, bm25(items_fts) AS rank FROM items_fts WHERE items_fts MATCH ? ORDER BY rank LIMIT ?') : null,
+    }
+    return stmts
+  }
   const selectDirectory = () => {
     const next = typeof directory === 'function' ? directory() : directory
     if (root === next) return
@@ -218,6 +237,7 @@ export function createMemoryStorage({ directory = () => dataDir(), log = console
     root = next
     snapshot = lastState = backend = undefined
     ftsAvailable = false
+    dbFingerprint = ''
     viewMemo = null
     warned = false
   }
@@ -251,29 +271,34 @@ export function createMemoryStorage({ directory = () => dataDir(), log = console
   function writeRows(state, { verify = false } = {}) {
     const next = rowsOf(state)
     const previous = snapshot || { items: new Map(), gists: new Map(), kv: new Map(), meta: new Map() }
-    const ftsReady = ftsAvailable && hasFtsTable(db)
-    const ftsDel = ftsReady ? db.prepare('DELETE FROM items_fts WHERE id = ?') : null
-    const ftsIns = ftsReady ? db.prepare('INSERT INTO items_fts (id, content) VALUES (?, ?)') : null
+    const s = ensureStatements()
+    const putMap = { items: s.putItem, gists: s.putGist, kv: s.putKv, meta: s.putMeta }
+    const delMap = { items: s.delItem, gists: s.delGist, kv: s.delKv, meta: s.delMeta }
     db.exec('BEGIN IMMEDIATE')
     try {
       for (const table of tables) {
-        const scalar = table === 'kv' || table === 'meta'
-        const key = scalar ? 'key' : 'id'
-        const put = db.prepare(`INSERT INTO ${table} (${key}, json) VALUES (?, ?) ON CONFLICT(${key}) DO UPDATE SET json=excluded.json`)
-        const del = db.prepare(`DELETE FROM ${table} WHERE ${key} = ?`)
+        const put = putMap[table]
+        const del = delMap[table]
         for (const id of previous[table].keys()) {
           if (!next[table].has(id)) {
             del.run(id)
-            if (table === 'items' && ftsReady) ftsDel.run(id)
+            if (table === 'items' && s.ftsDel) s.ftsDel.run(id)
           }
         }
         for (const [id, row] of next[table]) {
           const old = previous[table].get(id)
           if (old?.json === row.json) continue
           put.run(id, row.json)
-          if (table === 'items' && ftsReady) {
-            ftsDel.run(id)
-            ftsIns.run(id, ftsTextOf(JSON.parse(row.json)))
+          if (table === 'items' && s.ftsDel && s.ftsIns) {
+            let oldText = null
+            if (old?.json) {
+              try { oldText = ftsTextOf(JSON.parse(old.json)) } catch {}
+            }
+            const newText = ftsTextOf(JSON.parse(row.json))
+            if (oldText !== newText) {
+              s.ftsDel.run(id)
+              s.ftsIns.run(id, newText)
+            }
           }
         }
       }
@@ -299,10 +324,13 @@ export function createMemoryStorage({ directory = () => dataDir(), log = console
       return
     }
     if (backend === 'sqlite') {
+      if (db) return
       try {
         db = new Database(path('memory.sqlite'))
-        db.exec('PRAGMA busy_timeout = 1000; PRAGMA synchronous = FULL')
+        db.exec('PRAGMA busy_timeout = 1000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
         ftsAvailable = hasFtsTable(db)
+        stmts = null
+        ensureStatements()
       } catch (error) { fallback(error) }
       return
     }
@@ -331,10 +359,14 @@ export function createMemoryStorage({ directory = () => dataDir(), log = console
       }
       db = new Database(file)
       ftsAvailable = initialize(db)
+      db.exec('PRAGMA busy_timeout = 1000; PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL')
+      stmts = null
+      ensureStatements()
       const state = readDatabase(db)
       snapshot = rowsOf(state)
       lastState = state
       backend = 'sqlite'
+      dbFingerprint = fingerprintOf()
       if (existsSync(path('memories.json')) && isDeepStrictEqual(readJson(path('memories.json'), null), state)) archiveJson()
     } catch (error) {
       fallback(error)
@@ -351,7 +383,7 @@ export function createMemoryStorage({ directory = () => dataDir(), log = console
     return view
   }
   function load() {
-    if (backend === 'sqlite' && lastState) {
+    if (backend === 'sqlite' && lastState && db) {
       const stamp = fingerprintOf()
       if (stamp === dbFingerprint) {
         viewMemo = { stamp, at: Date.now() }
@@ -365,11 +397,9 @@ export function createMemoryStorage({ directory = () => dataDir(), log = console
         const state = readDatabase(db)
         snapshot = rowsOf(state)
         lastState = structuredClone(state)
-        return state
-      } catch (error) { fallback(error) } finally {
-        closeDatabase()
-        if (backend === 'sqlite') dbFingerprint = fingerprintOf()
-      }
+        dbFingerprint = fingerprintOf()
+        return viewOf(lastState)
+      } catch (error) { fallback(error) }
     }
     lastState = jsonState()
     return structuredClone(lastState)
@@ -380,12 +410,10 @@ export function createMemoryStorage({ directory = () => dataDir(), log = console
       try {
         writeRows(state)
         lastState = structuredClone(state)
+        dbFingerprint = fingerprintOf()
         viewMemo = null
         return
-      } catch (error) { fallback(error) } finally {
-        closeDatabase()
-        if (backend === 'sqlite') dbFingerprint = fingerprintOf()
-      }
+      } catch (error) { fallback(error) }
     }
     if (existsSync(path('memory.sqlite'))) {
       writeJson(path('memories.json'), lastState || jsonState())
@@ -395,30 +423,119 @@ export function createMemoryStorage({ directory = () => dataDir(), log = console
     lastState = structuredClone(state)
     viewMemo = null
   }
+  /** 增量快路径：只写入变更的少量 items/gists/kv 行，避免 O(N) 全量序列化与比对。 */
+  function patchItems({ items = [], gists = [], kv = null, state = null } = {}) {
+    openDatabase()
+    if (backend !== 'sqlite' || !db || !snapshot) {
+      save(state || lastState || empty())
+      return
+    }
+    try {
+      const s = ensureStatements()
+      const touched = { items: [], gists: [], kv: [] }
+      const newOrder = { items: false, gists: false }
+      for (const item of items) {
+        if (!item || typeof item.id !== 'string' || !item.id) continue
+        const json = JSON.stringify(item)
+        const old = snapshot.items.get(item.id)
+        if (old?.json === json) continue
+        if (!old) newOrder.items = true
+        touched.items.push({ id: item.id, json, oldJson: old?.json || null, item })
+      }
+      for (const gist of gists) {
+        if (!gist || typeof gist.id !== 'string' || !gist.id) continue
+        const json = JSON.stringify(gist)
+        const old = snapshot.gists.get(gist.id)
+        if (old?.json === json) continue
+        if (!old) newOrder.gists = true
+        touched.gists.push({ id: gist.id, json })
+      }
+      if (kv && typeof kv === 'object') {
+        for (const [key, val] of Object.entries(kv)) {
+          const json = JSON.stringify(val)
+          const old = snapshot.kv.get(key)
+          if (old?.json === json) continue
+          touched.kv.push({ key, json, val })
+        }
+      }
+      if (!touched.items.length && !touched.gists.length && !touched.kv.length) return
+
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        for (const entry of touched.items) {
+          s.putItem.run(entry.id, entry.json)
+          if (s.ftsDel && s.ftsIns) {
+            let oldText = null
+            if (entry.oldJson) {
+              try { oldText = ftsTextOf(JSON.parse(entry.oldJson)) } catch {}
+            }
+            const newText = ftsTextOf(entry.item)
+            if (oldText !== newText) {
+              s.ftsDel.run(entry.id)
+              s.ftsIns.run(entry.id, newText)
+            }
+          }
+        }
+        for (const entry of touched.gists) {
+          s.putGist.run(entry.id, entry.json)
+        }
+        for (const entry of touched.kv) {
+          s.putKv.run(entry.key, entry.json)
+        }
+        if (newOrder.items) {
+          const ids = [...snapshot.items.keys(), ...touched.items.filter((e) => !snapshot.items.has(e.id)).map((e) => e.id)]
+          const orderJson = JSON.stringify(ids)
+          s.putMeta.run('items:order', orderJson)
+          snapshot.meta.set('items:order', { json: orderJson })
+        }
+        if (newOrder.gists) {
+          const ids = [...snapshot.gists.keys(), ...touched.gists.filter((e) => !snapshot.gists.has(e.id)).map((e) => e.id)]
+          const orderJson = JSON.stringify(ids)
+          s.putMeta.run('gists:order', orderJson)
+          snapshot.meta.set('gists:order', { json: orderJson })
+          const cols = JSON.parse(snapshot.meta.get('collections')?.json || '["items"]')
+          if (!cols.includes('gists')) {
+            const colsJson = JSON.stringify([...cols, 'gists'].sort())
+            s.putMeta.run('collections', colsJson)
+            snapshot.meta.set('collections', { json: colsJson })
+          }
+        }
+        db.exec('COMMIT')
+      } catch (error) {
+        try { db.exec('ROLLBACK') } catch {}
+        throw error
+      }
+      for (const entry of touched.items) snapshot.items.set(entry.id, { json: entry.json })
+      for (const entry of touched.gists) snapshot.gists.set(entry.id, { json: entry.json })
+      for (const entry of touched.kv) snapshot.kv.set(entry.key, { json: entry.json })
+      if (state) lastState = structuredClone(state)
+      dbFingerprint = fingerprintOf()
+    } catch (error) {
+      fallback(error)
+      save(state || lastState || empty())
+    }
+  }
   /** 使用 SQLite FTS5（trigram）执行全文索引检索；查询词不足 3 字符或 FTS5 不可用时安全返回 []。 */
   function searchFts(query, { limit = 50 } = {}) {
     const terms = ftsTermsOf(query)
     if (!terms.length) return []
     const take = Math.max(1, Math.min(500, Math.floor(Number(limit) || 50)))
     openDatabase()
-    if (backend !== 'sqlite' || !db || !ftsAvailable) {
-      closeDatabase()
-      return []
-    }
+    if (backend !== 'sqlite' || !db || !ftsAvailable) return []
     try {
+      const s = ensureStatements()
+      if (!s?.ftsSearch) return []
       const matchExpr = terms.map((t) => `"${t}"`).join(' OR ')
-      return db.prepare('SELECT id, bm25(items_fts) AS rank FROM items_fts WHERE items_fts MATCH ? ORDER BY rank LIMIT ?').all(matchExpr, take)
+      return s.ftsSearch.all(matchExpr, take)
         .map((r) => ({ id: r.id, rank: Number(r.rank) || 0 }))
     } catch {
       return []
-    } finally {
-      closeDatabase()
-      if (backend === 'sqlite') dbFingerprint = fingerprintOf()
     }
   }
   return {
     load,
     save,
+    patchItems,
     searchFts,
     backup: (opts = {}) => {
       const targetRoot = root || (typeof directory === 'function' ? directory() : directory)
@@ -431,11 +548,9 @@ export function createMemoryStorage({ directory = () => dataDir(), log = console
     status: () => {
       openDatabase()
       const fts = Boolean(ftsAvailable)
-      closeDatabase()
-      if (backend === 'sqlite') dbFingerprint = fingerprintOf()
       return { backend, schema: backend === 'sqlite' ? MEMORY_SCHEMA : null, fts, reason: backend === 'json' ? fallbackReason : '' }
     },
-    close: () => { closeDatabase(); backend = undefined; snapshot = undefined; ftsAvailable = false },
+    close: () => { closeDatabase(); backend = undefined; snapshot = undefined; ftsAvailable = false; dbFingerprint = '' },
   }
 }
 

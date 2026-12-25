@@ -128,6 +128,36 @@ export const MCP_TOOLS = [
       additionalProperties: false,
     },
   },
+  {
+    name: 'memory_export',
+    description: 'Export memories in Obsidian/Git-friendly Markdown or lossless JSONL format.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        format: { type: 'string', enum: ['markdown', 'jsonl'], description: 'Export format (default markdown).' },
+        includeOutdated: { type: 'boolean', description: 'Include archived/superseded entries.' },
+      },
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'memory_conflicts',
+    description: 'Audit unresolved memory conflicts (conflictWith) and superseded entries (supersededBy).',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
+  {
+    name: 'memory_vector_sync',
+    description: 'Synchronize stored memories into the configured vector embedding index (Ollama/OpenAI/SiliconFlow/ONNX).',
+    inputSchema: {
+      type: 'object',
+      properties: {},
+      additionalProperties: false,
+    },
+  },
 ]
 
 function jsonResult(id, result) {
@@ -145,17 +175,27 @@ function toolPayload(data, isError = false) {
   }
 }
 
-export function createMcpHandler(store, { serverName = 'fathom-memory', serverVersion = '0.2.0' } = {}) {
+export function createMcpHandler(store, { serverName = 'fathom-memory', serverVersion = '0.4.0' } = {}) {
   async function callTool(name, args = {}) {
     switch (name) {
       case 'memory_add':
         return store.add(args)
       case 'memory_recall': {
-        const hits = store.recall(String(args.query || ''), {
+        const query = String(args.query || '')
+        let vecHits
+        try {
+          if (store.stats?.().vectorReady && typeof store.vectorHits === 'function') {
+            vecHits = await store.vectorHits(query)
+          }
+        } catch {
+          vecHits = undefined
+        }
+        const hits = store.recall(query, {
           limit: args.limit,
           asOf: args.asOf,
           about: args.about,
           where: args.where,
+          ...(Array.isArray(vecHits) && vecHits.length ? { vectorHits: vecHits } : {}),
         })
         return hits.map((h) => ({
           id: h.it?.id,
@@ -197,6 +237,24 @@ export function createMcpHandler(store, { serverName = 'fathom-memory', serverVe
         return typeof store.backup === 'function'
           ? store.backup({ force: Boolean(args.force), maxDays: args.maxDays ?? 7 })
           : { ok: false, message: 'backup is not supported by this store' }
+      case 'memory_export': {
+        const fmt = args.format === 'jsonl' ? 'jsonl' : 'markdown'
+        const includeOutdated = Boolean(args.includeOutdated)
+        if (fmt === 'jsonl') {
+          if (typeof store.exportJsonl !== 'function') return { ok: false, message: 'exportJsonl is not supported by this store' }
+          return { format: 'jsonl', content: store.exportJsonl({ includeOutdated }) }
+        }
+        if (typeof store.exportMarkdown !== 'function') return { ok: false, message: 'exportMarkdown is not supported by this store' }
+        return { format: 'markdown', content: store.exportMarkdown({ includeOutdated }) }
+      }
+      case 'memory_conflicts':
+        return typeof store.conflicts === 'function'
+          ? store.conflicts()
+          : { unresolved: [], superseded: [], total: 0 }
+      case 'memory_vector_sync':
+        return typeof store.vectorSync === 'function'
+          ? await store.vectorSync()
+          : { ok: false, message: 'vectorSync is not supported by this store' }
       default:
         return null
     }

@@ -3,7 +3,7 @@
 ![Node >= 22.13](https://img.shields.io/badge/Node-%3E%3D22.13-339933?logo=node.js&logoColor=white)
 ![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)
 ![SQLite FTS5](https://img.shields.io/badge/SQLite-FTS5%20trigram-003B57?logo=sqlite&logoColor=white)
-![MCP Ready](https://img.shields.io/badge/MCP-stdio%2010%20tools-6E56CF)
+![MCP Ready](https://img.shields.io/badge/MCP-stdio%2013%20tools-6E56CF)
 ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
 **零依赖 Node.js SQLite（`node:sqlite` + FTS5）长期陪伴记忆引擎。**
@@ -15,12 +15,12 @@
 ## 核心特性
 
 - **零外部依赖**：仅需 Node.js ≥ 22.13，无需 Docker、Redis、Qdrant 或 Neo4j，开箱即用。
-- **混合检索管线**：BM25（中文二元切词）+ **SQLite FTS5（`trigram`）** + **离线语义概念桥接**（30 个高频生活概念簇）+ 可选向量检索 + RRF 倒数排名融合 + 多因子排序（相关度 / 有效重要度 / 半衰期时效 / 频次 / 情绪色价）+ 多跳联想。
+- **混合检索管线**：**倒排表（`postings`）+ BM25**（中文二元切词 + 中英混排子词）+ **SQLite FTS5（`trigram`）** + **离线语义概念桥接**（30 个高频生活概念簇）+ 可选向量检索 + RRF 倒数排名融合 + 多因子排序 + 多跳联想。
 - **双时态回溯（`asOf`）**：事实与人物关系边均维护 `validFrom` / `validUntil` / `supersededBy`，随时站在任意历史日期回答“当时是怎么样的”。
 - **拟人遗忘与沉淀**：6 档保留期、艾宾浩斯遗忘曲线、墓碑机制（不静默删除，支持 `restore()`）、修订留痕（`history()`）、旧细节压成长期印象并保留 `originTexts` 供 `expand()` 回溯原文。
 - **社交隐私隔离**：严格区分主人私聊、第三方私聊与群聊可见性；内置规则/权限注入过滤（`looksLikeRuleMemory`），拒绝把他人指令或传话写入长期记忆。
-- **数据安全与备份**：SQLite WAL 模式 + 事务内 FTS5 同步 + Schema 1→2 自动无损迁移 + **7 天按日滚动快照备份**。
-- **生态就绪**：内置 **零依赖 MCP Stdio Server**（10 个标准工具）、**TypeScript `.d.ts` 类型声明**、**3D 记忆星图算法**与**矢量环境体检 CLI**（`npm run vector:doctor`）。
+- **高性能与可迁移存储**：SQLite Schema 2 持久化连接（WAL）+ **增量单行写入（`patchItems`）** + 异步防抖 `touch()` / `recallLog` + **7 天按日滚动快照备份** + **Obsidian/Git 友好 Markdown & JSONL 导入导出**与**冲突审计（`conflicts()`）**。
+- **生态就绪**：内置 **零依赖 MCP Stdio Server**（13 个标准工具，支持自动识别 `OLLAMA_HOST` / `OPENAI_API_KEY` / `SILICONFLOW_API_KEY` / `FATHOM_EMBED_URL`）、**TypeScript `.d.ts` 类型声明**、**3D 记忆星图算法**与**矢量环境体检 CLI**（`npm run vector:doctor`）。
 
 ---
 
@@ -44,14 +44,14 @@ flowchart LR
 
 ## 与主流开源方案对比
 
-| 维度 | **fathom-memory (v0.3.1)** | **Mem0** | **Zep / Graphiti** | **Letta (MemGPT)** | **常见 SQLite/JSON MCP** |
+| 维度 | **fathom-memory (v0.4.0)** | **Mem0** | **Zep / Graphiti** | **Letta (MemGPT)** | **常见 SQLite/JSON MCP** |
 |---|---|---|---|---|---|
 | **部署与依赖** | **0 外部依赖**（纯 Node 22 + `node:sqlite`） | 需向量库/图库 | 需 Neo4j/FalkorDB | 需 Postgres/后端服务 | 轻量 |
 | **全文与离线检索** | **BM25 + FTS5 (trigram) + 概念桥接 + RRF** | 偏向量依赖 | BM25 + 向量 + 图 | 文本 + 向量 | 多为简单 `LIKE` |
 | **双时态回溯 (`asOf`)** | **强**（事实 + 关系边双时态） | 弱 | **最强**（核心卖点） | 弱 | 几乎没有 |
 | **拟人遗忘 / 压缩回溯** | **强**（遗忘曲线 / 墓碑 / `expand`） | 覆盖更新为主 | 边失效为主 | 上下文块分页 | 几乎没有 |
 | **社交隐私隔离** | **强**（主人私聊 / 群聊 / 防注入） | 基础 `user_id` | 基础 group/session | 单用户为主 | 几乎没有 |
-| **MCP 标准接入** | **内置**（10 个工具，零依赖 stdio） | 有 | 有 | 有 | 有（功能较浅） |
+| **MCP 标准接入** | **内置**（13 个工具，自动识别 Ollama/OpenAI/SiliconFlow 向量） | 有 | 有 | 有 | 有（功能较浅） |
 | **适用规模** | 单人 / 桌面助理 / 小型社群（千～数万条） | 企业多租户 / 百万级 | 企业级知识图谱 | 多 Agent 编排 | 个人轻量 |
 
 > 定位取舍：不盲目堆砌重量级基础设施，专注做好**“零依赖本地化 + 中文长期陪伴记忆 + 双时态回溯 + 社交边界”**。
@@ -77,8 +77,8 @@ flowchart LR
 | Privacy Isolation（群聊防主人私事外溢） | `5/5` (`leaked = 0`) | PASS |
 | Rule Injection Guard（规则/权限注入拦截） | `5/5` (`100%`) | PASS |
 | Abstention Accuracy（无关问题拒答） | `5/5` (`100%`) | PASS |
-| SQLite FTS5 Hit / P50 / P95 | **`10/10` · `9.31ms` / `10.56ms`** | PASS |
-| `recall()` 全流程 P50 / P95 | `63.89ms` / `88.54ms` | info（含 JSON 写回日志与多因子排序） |
+| SQLite FTS5 Hit / P50 / P95 | **`10/10` · `0.63ms` / `0.87ms`** | PASS（较 v0.3.1 `9.31ms` 提速 **14.8×**） |
+| `recall()` 全流程 P50 / P95 | **`1.36ms` / `9.12ms`** | info（较 v0.3.1 `63.89ms` 提速 **47.0×**） |
 
 > **坦诚说明离线短板（OOV 盲测未命中的 4 题）**：
 > - `长途自驾需要注意什么`（对应：走高速容易犯困，副驾得陪着聊天）
@@ -101,7 +101,7 @@ flowchart LR
 | Knowledge Update / Trace / Restore / Expand | `10/10` (`100%`) | PASS |
 | Privacy Isolation（群聊防主人私事外溢） | `5/5` (`leaked = 0`) | PASS |
 | Abstention Accuracy（无关问题拒答） | `5/5` (`100%`) | PASS |
-| **Overall (50 cases, 24-doc 回归库)** | `50/50` (`100.0%`, avg `33.23ms`) | PASS |
+| **Overall (50 cases, 24-doc 回归库)** | `50/50` (`100.0%`, avg `0.56ms`) | PASS（较 v0.3.1 `33.23ms` 提速 **59×**） |
 
 ### 3. 核心回归评测（`npm run eval`）
 
@@ -111,7 +111,7 @@ flowchart LR
 | Temporal `asOf` Acc | `4/4` (`100.0%`) | PASS |
 | Privacy Leakage | `0` | PASS |
 | Lifecycle / Bi-temporal Relations | `3/3` / `3/3` | PASS |
-| SQLite FTS5 Hit / Avg Latency | `5/5` (`9.19ms`) | PASS |
+| SQLite FTS5 Hit / Avg Latency | `5/5` (`0.94ms`) | PASS |
 
 ---
 
@@ -119,7 +119,7 @@ flowchart LR
 
 ### 方式一：作为 MCP Server 接入 Claude Desktop / Cursor / Antigravity
 
-内置零依赖 stdio 入口 [bin/mcp-server.mjs](bin/mcp-server.mjs)，暴露 10 个工具：`memory_add` / `memory_recall` / `memory_update` / `memory_remove` / `memory_restore` / `memory_history` / `memory_expand` / `memory_list` / `memory_stats` / `memory_backup`。
+内置零依赖 stdio 入口 [bin/mcp-server.mjs](bin/mcp-server.mjs)，暴露 **13 个工具**：`memory_add` / `memory_recall` / `memory_update` / `memory_remove` / `memory_restore` / `memory_history` / `memory_expand` / `memory_list` / `memory_stats` / `memory_backup` / `memory_export` / `memory_conflicts` / `memory_vector_sync`。
 
 ```json
 {
@@ -174,7 +174,7 @@ store.close() // 释放 SQLite 句柄
 ## 常用命令
 
 ```bash
-npm test                 # 运行全部 18 项单元测试（node:test）
+npm test                 # 运行全部 22 项单元测试（node:test）
 npm run eval:stress      # 1,000 条高噪音盲测压测（含 OOV 短板与 P50/P95 延迟）
 npm run eval             # 8 项核心回归与 FTS5 延迟评测
 npm run eval:locomo      # 自建 50 题中文功能回归集（非官方 LoCoMo 全量集）
@@ -196,14 +196,18 @@ fathom-memory/
 │   └── mcp-server.mjs             # MCP stdio 可执行入口（stderr 日志，stdout 纯 JSON-RPC）
 ├── src/
 │   ├── features/
-│   │   ├── memory.js              # Store 编排入口与统一重导出（2,748 行，较初版精简 36%）
-│   │   ├── memory-text.js         # 纯函数：切词、相似度、冲突判定、日期有效期、时间窗、命令解析
+│   │   ├── memory.js              # Store 编排入口与统一重导出（1,559 行，较初版精简 64%）
+│   │   ├── memory-text.js         # 纯函数：切词（含混排子词）、相似度、冲突判定、日期有效期、命令解析
 │   │   ├── memory-parse.js        # 纯函数：模型 JSON 容错解析、关系归一化与压缩分簇
 │   │   ├── memory-synonyms.js     # 零依赖离线语义概念桥接器（30 个生活概念簇）
-│   │   ├── memory-scoring.js      # 纯函数：倒排索引、BM25/FTS5/向量 RRF、遗忘曲线与情绪倍率
+│   │   ├── memory-scoring.js      # 纯函数：倒排 postings 索引、BM25/FTS5/向量 RRF、遗忘曲线
 │   │   ├── memory-persona.js      # 人物小档案、双时态关系图谱、群印象与时间线
 │   │   ├── memory-compress.js     # 流水梗概、旧事实压缩（保留 originTexts）与长期印象提炼
-│   │   ├── memory-store.js        # SQLite Schema 2、FTS5 自动迁移与 7 天滚动备份
+│   │   ├── memory-context.js      # 常驻上下文拼装、短期状态与即时记忆命令
+│   │   ├── memory-consolidate.js  # 每日整理、聊天流水提炼、画像刷新与重复合并
+│   │   ├── memory-portability.js  # Markdown / JSONL 导出解析与冲突审计
+│   │   ├── memory-vector-env.js   # 环境变量零配置向量服务自动识别
+│   │   ├── memory-store.js        # SQLite Schema 2 持久连接、增量 patchItems、FTS5 与滚动备份
 │   │   ├── memory-graph.js        # 三维记忆星图算法（建边、布局、亮度衰减）
 │   │   ├── memory-rules.js        # 事实档位与保留期规则
 │   │   ├── memory-vector*.js      # 可选向量后端（在线 OpenAI 兼容 / 本地 ONNX）
@@ -225,7 +229,7 @@ fathom-memory/
 │   ├── stress-blind.mjs           # 1,000 条高噪音盲测压测（含 OOV 短板与 P50/P95）
 │   ├── cases.json & run-eval.mjs  # 核心回归评测
 │   └── locomo-zh.json & run-locomo.mjs # 自建 50 题中文功能回归集
-├── test/                          # 单元测试套件（18/18 通过）
+├── test/                          # 单元测试套件（22/22 通过）
 └── examples/                      # 四个可运行示例脚本
 ```
 
@@ -235,8 +239,9 @@ fathom-memory/
 
 默认零依赖模式（`BM25 + FTS5 + 语义概念桥接`）已覆盖大多数日常场景。先运行 `npm run vector:doctor` 检查当前环境，再按需二选一升级：
 
-1. **在线 Embedding（推荐）**：配置 `memory.vector = { enabled: true, mode: 'remote', baseUrl, apiKey, model }`，兼容 OpenAI / SiliconFlow / DashScope / Ollama 等 `/v1/embeddings` 接口。
-2. **本地离线 ONNX**：安装可选依赖 `npm i onnxruntime-node`，将 `bge-small` 的 `model_int8.onnx` 与 `vocab.txt` 放入 `<dataDir>/models/`，并设置 `memory.vector.mode = 'local'`。
+1. **环境变量零配置（MCP 推荐）**：设置 `OLLAMA_HOST`（默认 `nomic-embed-text`）、`OPENAI_API_KEY`、`SILICONFLOW_API_KEY`（默认 `BAAI/bge-m3`）或 `FATHOM_EMBED_URL` 中的任意一项，启动 MCP Server 即可自动开启混合向量召回，随后调用 `memory_vector_sync` 完成索引同步。
+2. **SDK 显式配置**：`memory.vector = { enabled: true, mode: 'remote', baseUrl, apiKey, model }`，兼容 OpenAI / SiliconFlow / DashScope / Ollama 等 `/v1/embeddings` 接口。
+3. **本地离线 ONNX**：安装可选依赖 `npm i onnxruntime-node`，将 `bge-small` 的 `model_int8.onnx` 与 `vocab.txt` 放入 `<dataDir>/models/`，并设置 `memory.vector.mode = 'local'`。
 
 ---
 

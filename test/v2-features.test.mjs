@@ -173,7 +173,7 @@ describe('fathom-memory v0.2.0 架构与能力测试', () => {
 
       const list = await mcp.handleMessage({ jsonrpc: '2.0', id: 2, method: 'tools/list' })
       assert.equal(list.result.tools.length, MCP_TOOLS.length)
-      assert.equal(list.result.tools.length, 10)
+      assert.equal(list.result.tools.length, 13)
 
       const addedRaw = await mcp.handleMessage({
         jsonrpc: '2.0',
@@ -257,6 +257,6 @@ describe('fathom-memory v0.2.0 架构与能力测试', () => {
     })
     assert.equal(stdoutLines.length, 2)
     assert.equal(JSON.parse(stdoutLines[0]).result.protocolVersion, '2024-11-05')
-    assert.equal(JSON.parse(stdoutLines[1]).result.tools.length, 10)
+    assert.equal(JSON.parse(stdoutLines[1]).result.tools.length, 13)
   })
 })

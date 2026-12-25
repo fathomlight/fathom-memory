@@ -81,18 +81,38 @@ export function cleanAssocMap(map, items, limit = ASSOC_LIMIT) {
   return out
 }
 
-/** 建索引：返回 { docs, df, avgLen, N }。 */
+/** 建索引：返回 { docs, df, postings, byId, idToPos, byAbout, avgLen, N }。 */
 export function buildIndex(items) {
   const df = new Map()
-  const docs = items.map((it) => {
+  const postings = new Map()
+  const byId = new Map()
+  const idToPos = new Map()
+  const byAbout = new Map()
+  const docs = items.map((it, pos) => {
     const toks = tokenize(`${it.text} ${it.kind === 'seen' ? `${it.meta?.title || ''} ${it.meta?.author || ''}` : ''} ${(it.tags || []).join(' ')} ${it.aboutName || ''}`)
     const tf = new Map()
     for (const t of toks) tf.set(t, (tf.get(t) || 0) + 1)
-    for (const t of tf.keys()) df.set(t, (df.get(t) || 0) + 1)
-    return { it, tf, len: toks.length || 1 }
+    for (const t of tf.keys()) {
+      df.set(t, (df.get(t) || 0) + 1)
+      let list = postings.get(t)
+      if (!list) { list = []; postings.set(t, list) }
+      list.push(pos)
+    }
+    const doc = { it, tf, len: toks.length || 1 }
+    if (it?.id) {
+      byId.set(it.id, doc)
+      idToPos.set(it.id, pos)
+    }
+    if (it?.about) {
+      const key = String(it.about)
+      let list = byAbout.get(key)
+      if (!list) { list = []; byAbout.set(key, list) }
+      list.push(pos)
+    }
+    return doc
   })
   const avgLen = docs.reduce((s, d) => s + d.len, 0) / (docs.length || 1)
-  return { docs, df, avgLen, N: docs.length }
+  return { docs, df, postings, byId, idToPos, byAbout, avgLen, N: docs.length }
 }
 
 /** 召回与只读推荐共用的来源/人物可见性；平台标签不参与权限。 */
@@ -126,10 +146,58 @@ export function search(idx, query, o = {}) {
   const k1 = 1.4
   const b = 0.7
   const scored = []
-  const eligible = new Map()
   const period = o.period === undefined ? pastWindow(query, now) : o.period
-  for (const d of idx.docs) {
-    if (!memoryVisible(d.it, o)) continue
+  const isEligible = (it) => {
+    if (!it || !memoryVisible(it, o)) return false
+    if (!o.includeInvalid) {
+      if (!isCurrent(it, now) && !period) return false
+      if (period) {
+        const from = validFromOf(it) || 0
+        const until = validUntilOf(it) ?? Infinity
+        if (from >= period.end || until <= period.start || until <= from) return false
+      }
+    }
+    return true
+  }
+  const getEligibleById = (id) => {
+    const key = String(id || '')
+    if (!key) return null
+    const doc = idx.byId ? idx.byId.get(key) : idx.docs.find((x) => x.it.id === key)
+    if (!doc || !isEligible(doc.it)) return null
+    return doc.it
+  }
+  let candidates
+  if (idx.postings) {
+    const candIndices = new Set()
+    for (const t of q) {
+      const list = idx.postings.get(t)
+      if (list) for (const pos of list) candIndices.add(pos)
+    }
+    for (const { term } of expanded) {
+      const list = idx.postings.get(term)
+      if (list) for (const pos of list) candIndices.add(pos)
+    }
+    for (const id of vectors.keys()) {
+      const pos = idx.idToPos?.get(id)
+      if (pos !== undefined) candIndices.add(pos)
+    }
+    if (o.allowAboutOnly && aboutSet.size && idx.byAbout) {
+      for (const ab of aboutSet) {
+        const list = idx.byAbout.get(ab)
+        if (list) for (const pos of list) candIndices.add(pos)
+      }
+    }
+    candidates = []
+    for (const pos of candIndices) {
+      const d = idx.docs[pos]
+      if (d) candidates.push(d)
+    }
+  } else {
+    candidates = idx.docs
+  }
+  for (const d of candidates) {
+    const it = d.it
+    if (!isEligible(it)) continue
     let exactScore = 0
     let semScore = 0
     let exactMatched = 0
@@ -156,16 +224,6 @@ export function search(idx, query, o = {}) {
       }
     }
     const s = exactScore + semScore
-    const it = d.it
-    if (!o.includeInvalid) {
-      if (!o.includeInvalid && !isCurrent(it, now) && !period) continue
-      if (period) {
-        const from = validFromOf(it) || 0
-        const until = validUntilOf(it) ?? Infinity
-        if (from >= period.end || until <= period.start || until <= from) continue
-      }
-    }
-    eligible.set(it.id, it)
     const aboutHit = Boolean(it.about) && aboutSet.has(String(it.about))
     const vector = vectors.get(it.id)
     const aboutOnly = s <= 0 && vector === undefined && aboutHit
@@ -268,7 +326,7 @@ export function search(idx, query, o = {}) {
     const have = new Set(selected.map((h) => h.it.id))
     for (const hit of [...selected]) for (const id of hit.it.related || []) {
       if (selected.length >= limit) break
-      const it = eligible.get(id)
+      const it = getEligibleById(id)
       if (!it || have.has(id)) continue
       const relevance = hit.relevance * 0.6
       if (relevance < minRelevance) continue
@@ -301,7 +359,7 @@ export function search(idx, query, o = {}) {
             const id = Array.isArray(edge) ? String(edge[0]) : String(edge?.id || '')
             const w = Math.max(0, Math.min(1, Number(Array.isArray(edge) ? edge[1] : edge?.w) || 0))
             if (!id || visited.has(id)) continue
-            const it = eligible.get(id)
+            const it = getEligibleById(id)
             if (!it || it.kind === 'gist') continue
             const score = src.score * w * (0.6 + 0.4 * retention(it, now))
             visited.add(id)
@@ -320,7 +378,7 @@ export function search(idx, query, o = {}) {
             const id = Array.isArray(edge) ? String(edge[0]) : String(edge?.id || '')
             const w = Math.max(0, Math.min(1, Number(Array.isArray(edge) ? edge[1] : edge?.w) || 0))
             if (!id || visited.has(id)) continue
-            const it = eligible.get(id)
+            const it = getEligibleById(id)
             if (!it || it.kind === 'gist') continue
             const score = src.score * w * (0.6 + 0.4 * retention(it, now))
             visited.add(id)
@@ -339,7 +397,7 @@ export function search(idx, query, o = {}) {
             const id = Array.isArray(edge) ? String(edge[0]) : String(edge?.id || '')
             const w = Math.max(0, Math.min(1, Number(Array.isArray(edge) ? edge[1] : edge?.w) || 0))
             if (!id || visited.has(id)) continue
-            const it = eligible.get(id)
+            const it = getEligibleById(id)
             if (!it || it.kind === 'gist') continue
             const score = src.score * w * (0.6 + 0.4 * retention(it, now)) * (hop === 1 ? 1 : hopDecay * (hop - 1))
             visited.add(id)
