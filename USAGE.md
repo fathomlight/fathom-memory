@@ -25,8 +25,9 @@ git clone https://github.com/fathomlight/fathom-memory.git
 cd fathom-memory
 
 npm test                        # 18 项单元测试
+npm run eval:stress             # 1,000 条高噪音盲测压测（含 OOV 短板与 P50/P95 延迟）
 npm run eval                    # 8 项核心回归与 FTS5 评测
-npm run eval:locomo             # 50 题 LoCoMo-ZH 评测（含语义桥接消融）
+npm run eval:locomo             # 自建 50 题中文功能回归集（非官方 LoCoMo 全量集）
 npm run vector:doctor           # 检索引擎与可选向量环境体检
 node examples/demo.mjs          # 记事 + 想起
 node examples/host-demo.mjs     # 造聊天流水，跑「每日整理」

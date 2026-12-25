@@ -44,7 +44,7 @@ flowchart LR
 
 ## 与主流开源方案对比
 
-| 维度 | **fathom-memory (v0.3.0)** | **Mem0** | **Zep / Graphiti** | **Letta (MemGPT)** | **常见 SQLite/JSON MCP** |
+| 维度 | **fathom-memory (v0.3.1)** | **Mem0** | **Zep / Graphiti** | **Letta (MemGPT)** | **常见 SQLite/JSON MCP** |
 |---|---|---|---|---|---|
 | **部署与依赖** | **0 外部依赖**（纯 Node 22 + `node:sqlite`） | 需向量库/图库 | 需 Neo4j/FalkorDB | 需 Postgres/后端服务 | 轻量 |
 | **全文与离线检索** | **BM25 + FTS5 (trigram) + 概念桥接 + RRF** | 偏向量依赖 | BM25 + 向量 + 图 | 文本 + 向量 | 多为简单 `LIKE` |
@@ -58,36 +58,59 @@ flowchart LR
 
 ---
 
-## 实测基准结果
+## 实测基准结果（诚实披露强项与边界）
 
-以下数据均由仓库内置脚本在 Node.js `v22.24.0`（Windows，零外部向量模型）下实测产出，可随时复现：
+以下数据均在 Node.js `v22.24.0`（Windows，**纯离线无向量模型**）下实测产出，全部脚本可一键复现。
 
-### 1. LoCoMo-ZH 50 题基准评测（`npm run eval:locomo`）
+### 1. 1,000 条高噪音盲测压测（`npm run eval:stress`，推荐参考）
 
-覆盖 5 大类共 50 个用例（单跳召回、零字面重叠语义泛化消融、双时态 `asOf`、知识更新/留痕/恢复、隐私隔离与拒答）：
+向数据库灌入 **1,000 条日常中文记忆**（含 10 条高相似干扰项），**刻意不针对盲测题调优词表**，如实暴露离线模式下的召回能力、耗时与短板：
+
+| 评测维度 | 实测得分 | 说明 / 状态 |
+|---|---|---|
+| Corpus Size | `1,000` 条记忆 | 含 10 条相近主体/主题干扰项 |
+| Factual Recall@3 | **`15/15` (MRR `1.000`)** | PASS（高噪音下精确召回稳定） |
+| 词表内改写（基线关闭概念桥接） | `3/10` (`30%`) | info |
+| 词表内改写（开启概念桥接） | **`10/10` (`100%`, `+70%`)** | PASS |
+| **词表外（OOV）盲测改写（无向量）** | **`6/10` (`60%`)** | **info（预期短板，见下）** |
+| Temporal `asOf` Accuracy（8 事实 + 2 关系） | `10/10` (`100%`) | PASS |
+| Privacy Isolation（群聊防主人私事外溢） | `5/5` (`leaked = 0`) | PASS |
+| Rule Injection Guard（规则/权限注入拦截） | `5/5` (`100%`) | PASS |
+| Abstention Accuracy（无关问题拒答） | `5/5` (`100%`) | PASS |
+| SQLite FTS5 Hit / P50 / P95 | **`10/10` · `9.31ms` / `10.56ms`** | PASS |
+| `recall()` 全流程 P50 / P95 | `63.89ms` / `88.54ms` | info（含 JSON 写回日志与多因子排序） |
+
+> **坦诚说明离线短板（OOV 盲测未命中的 4 题）**：
+> - `长途自驾需要注意什么`（对应：走高速容易犯困，副驾得陪着聊天）
+> - `天冷有什么养生习惯`（对应：冬天手脚冰凉，睡前喜欢用热水泡脚）
+> - `后期修图常用什么软件`（对应：导出原片后习惯用 Lightroom 调胶片色）
+> - `给毛孩子添了哪些智能电器`（对应：刚给年糕买了一台定时自动喂食器）
+>
+> **原因很清楚**：纯离线模式下只有 BM25 + FTS5 + 30 个内置生活概念簇，遇到词表外的抽象改写确实会漏召回。如果你需要这类泛化语义理解，配置一个兼容 OpenAI 的在线 Embedding（如 `bge-m3`）或本地 ONNX 模型即可补齐。
+
+### 2. 自建 50 题中文功能回归集（`npm run eval:locomo`）
+
+> ⚠️ **口径说明**：这是**自建的 50 题中文功能回归集**，**不是** Snap Research 官方英文全量 LoCoMo 榜单，仅用于验证各核心机制（单跳、概念桥接消融、双时态、修订留痕、墓碑恢复、隐私与拒答）不退化。官方英文 LoCoMo 长对话评测需结合大上下文 LLM 与 Embedding。
 
 | 评测维度 | 实测得分 | 状态 |
 |---|---|---|
 | Single-Hop Recall@3 | `10/10` (MRR `1.000`) | PASS |
 | Semantic Paraphrase（基线关闭概念桥接） | `3/10` (`30%`) | info |
-| Semantic Paraphrase（开启概念桥接） | **`10/10` (MRR `1.000`, `+70%`)** | PASS |
+| Semantic Paraphrase（开启概念桥接） | `10/10` (MRR `1.000`, `+70%`) | PASS |
 | Temporal `asOf` Accuracy（8 事实 + 2 关系边） | `10/10` (`100%`) | PASS |
 | Knowledge Update / Trace / Restore / Expand | `10/10` (`100%`) | PASS |
 | Privacy Isolation（群聊防主人私事外溢） | `5/5` (`leaked = 0`) | PASS |
 | Abstention Accuracy（无关问题拒答） | `5/5` (`100%`) | PASS |
-| **Overall (50 cases)** | **`50/50` (`100.0%`, avg `33.23ms`)** | **PASS** |
+| **Overall (50 cases, 24-doc 回归库)** | `50/50` (`100.0%`, avg `33.23ms`) | PASS |
 
-### 2. 核心回归评测（`npm run eval`）
+### 3. 核心回归评测（`npm run eval`）
 
 | 指标 | 实测得分 | 状态 |
 |---|---|---|
-| Factual Hit@1 | `8/8` (`100.0%`) | info |
-| Factual Recall@3 | `8/8` (`100.0%`) | PASS |
-| Factual MRR | `1.000` | PASS |
+| Factual Hit@1 / Recall@3 / MRR | `8/8` / `8/8` / `1.000` | PASS |
 | Temporal `asOf` Acc | `4/4` (`100.0%`) | PASS |
 | Privacy Leakage | `0` | PASS |
-| Lifecycle Checks | `3/3` (`100.0%`) | PASS |
-| Bi-temporal Relations | `3/3` (`100.0%`) | PASS |
+| Lifecycle / Bi-temporal Relations | `3/3` / `3/3` | PASS |
 | SQLite FTS5 Hit / Avg Latency | `5/5` (`9.19ms`) | PASS |
 
 ---
@@ -152,8 +175,9 @@ store.close() // 释放 SQLite 句柄
 
 ```bash
 npm test                 # 运行全部 18 项单元测试（node:test）
+npm run eval:stress      # 1,000 条高噪音盲测压测（含 OOV 短板与 P50/P95 延迟）
 npm run eval             # 8 项核心回归与 FTS5 延迟评测
-npm run eval:locomo      # 50 题 LoCoMo-ZH 基准评测（含语义桥接消融对比）
+npm run eval:locomo      # 自建 50 题中文功能回归集（非官方 LoCoMo 全量集）
 npm run vector:doctor    # 检查 Node / SQLite FTS5 / 概念桥接 / 可选向量环境
 npm run mcp              # 启动 MCP stdio server
 npm run check            # 19 项宿主接口体检
@@ -198,8 +222,9 @@ fathom-memory/
 │   ├── index.d.ts                 # 主入口 TypeScript 类型声明
 │   └── graph.d.ts                 # 星图模块 TypeScript 类型声明
 ├── eval/
+│   ├── stress-blind.mjs           # 1,000 条高噪音盲测压测（含 OOV 短板与 P50/P95）
 │   ├── cases.json & run-eval.mjs  # 核心回归评测
-│   └── locomo-zh.json & run-locomo.mjs # 50 题 LoCoMo-ZH 评测与消融
+│   └── locomo-zh.json & run-locomo.mjs # 自建 50 题中文功能回归集
 ├── test/                          # 单元测试套件（18/18 通过）
 └── examples/                      # 四个可运行示例脚本
 ```
